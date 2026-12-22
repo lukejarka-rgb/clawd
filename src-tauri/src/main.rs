@@ -1,7 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::os::windows::process::CommandExt;
-
 mod sensors;
 
 use sensors::keypress::{KeyCommand, KeypressSensor};
@@ -11,7 +9,9 @@ use sensors::token_stats::get_token_summary;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
+#[cfg(windows)]
+use tauri::PhysicalPosition;
 
 static IS_DRAGGING: AtomicBool = AtomicBool::new(false);
 
@@ -29,6 +29,10 @@ fn load_config() -> serde_json::Value {
         exe_dir
             .as_ref()
             .map(|d| d.join("..").join("clawd.config.json")),
+        // macOS: Clawd.app/Contents/Resources
+        exe_dir
+            .as_ref()
+            .map(|d| d.join("..").join("Resources").join("clawd.config.json")),
     ];
 
     for candidate in candidates.iter().flatten() {
@@ -52,7 +56,7 @@ struct AppState {
     drag_offset: Mutex<Option<(f64, f64)>>,
 }
 
-// --- Cursor position via Win32 ---
+// --- Cursor position ---
 
 #[derive(Serialize, Clone)]
 struct CursorPos {
@@ -60,6 +64,7 @@ struct CursorPos {
     y: i32,
 }
 
+#[cfg(windows)]
 fn get_cursor_position() -> CursorPos {
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
     use windows::Win32::Foundation::POINT;
@@ -71,24 +76,91 @@ fn get_cursor_position() -> CursorPos {
     }
 }
 
+/// Cursor in points from the top-left of the primary display, matching the
+/// coordinates the web view uses.
+#[cfg(target_os = "macos")]
+fn get_cursor_position() -> CursorPos {
+    #[repr(C)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventCreate(source: *const std::ffi::c_void) -> *mut std::ffi::c_void;
+        fn CGEventGetLocation(event: *const std::ffi::c_void) -> CGPoint;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(cf: *const std::ffi::c_void);
+    }
+
+    unsafe {
+        let event = CGEventCreate(std::ptr::null());
+        if event.is_null() {
+            return CursorPos { x: 0, y: 0 };
+        }
+        let pt = CGEventGetLocation(event);
+        CFRelease(event);
+        CursorPos { x: pt.x as i32, y: pt.y as i32 }
+    }
+}
+
+// --- Window geometry ---
+// The renderer mixes window bounds with DOM coordinates. Windows uses physical
+// pixels; macOS works in points, so Retina displays need logical units.
+
+#[cfg(windows)]
+fn window_rect(window: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
+    let p = window.outer_position().ok()?;
+    let s = window.outer_size().ok()?;
+    Some((p.x, p.y, s.width as i32, s.height as i32))
+}
+
+#[cfg(target_os = "macos")]
+fn window_rect(window: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
+    let scale = window.scale_factor().ok()?;
+    let p = window.outer_position().ok()?.to_logical::<i32>(scale);
+    let s = window.outer_size().ok()?.to_logical::<i32>(scale);
+    Some((p.x, p.y, s.width, s.height))
+}
+
+fn move_window(window: &WebviewWindow, x: i32, y: i32) {
+    #[cfg(windows)]
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+    #[cfg(target_os = "macos")]
+    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+}
+
+/// Runs `f` on the main thread, where AppKit has to be used, and waits for it.
+#[cfg(target_os = "macos")]
+fn on_main<T: Send + 'static>(
+    app: &tauri::AppHandle,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(f());
+    })
+    .ok()?;
+    rx.recv().ok()
+}
+
 // --- Tauri commands ---
 
 #[tauri::command]
 fn get_window_bounds(window: WebviewWindow) -> serde_json::Value {
-    let pos = window.outer_position().unwrap_or(PhysicalPosition::new(0, 0));
-    let size = window.outer_size().unwrap_or(tauri::PhysicalSize::new(220, 260));
-    serde_json::json!({
-        "x": pos.x,
-        "y": pos.y,
-        "width": size.width,
-        "height": size.height
-    })
+    let (x, y, width, height) = window_rect(&window).unwrap_or((0, 0, 220, 260));
+    serde_json::json!({ "x": x, "y": y, "width": width, "height": height })
 }
 
 #[tauri::command]
 fn get_screen_bounds(window: WebviewWindow) -> serde_json::Value {
     if let Some(monitor) = window.primary_monitor().ok().flatten() {
+        #[cfg(windows)]
         let size = monitor.size();
+        #[cfg(target_os = "macos")]
+        let size = monitor.size().to_logical::<u32>(monitor.scale_factor());
         serde_json::json!({ "width": size.width, "height": size.height })
     } else {
         serde_json::json!({ "width": 1920, "height": 1080 })
@@ -115,20 +187,27 @@ fn drag_move(
     screen_y: f64,
 ) {
     if let Some((ox, oy)) = *state.drag_offset.lock().unwrap() {
-        let _ = window.set_position(PhysicalPosition::new(
-            (screen_x - ox) as i32,
-            (screen_y - oy) as i32,
-        ));
+        move_window(&window, (screen_x - ox) as i32, (screen_y - oy) as i32);
     }
 }
 
 #[tauri::command]
 fn walk_to(window: WebviewWindow, x: f64, y: f64) {
-    let _ = window.set_position(PhysicalPosition::new(x as i32, y as i32));
+    move_window(&window, x as i32, y as i32);
 }
 
 #[tauri::command]
 fn open_claude() {
+    #[cfg(target_os = "macos")]
+    std::thread::spawn(|| {
+        let _ = std::process::Command::new("/usr/bin/open")
+            .args(["-b", "com.anthropic.claudefordesktop"])
+            .status();
+    });
+
+    #[cfg(windows)]
+    use std::os::windows::process::CommandExt;
+    #[cfg(windows)]
     let _ = std::process::Command::new("cmd")
         .args(["/C", "start", "claude:"])
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
@@ -172,7 +251,27 @@ fn main() {
         .setup(move |app| {
             let window = app.get_webview_window("main").unwrap();
 
-            // Position at bottom-right
+            #[cfg(target_os = "macos")]
+            {
+                // No Dock icon, and never take focus from the app in use
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                sensors::system_state::watch_spotify();
+            }
+
+            // Position at bottom-right (on macOS, clear of the Dock)
+            #[cfg(target_os = "macos")]
+            if let Some(monitor) = window.primary_monitor().ok().flatten() {
+                let scale = monitor.scale_factor();
+                let area = monitor.work_area();
+                let pos = area.position.to_logical::<i32>(scale);
+                let size = area.size.to_logical::<i32>(scale);
+                move_window(
+                    &window,
+                    pos.x + size.width - 220 - win_margin,
+                    pos.y + size.height - 260 - win_margin,
+                );
+            }
+            #[cfg(windows)]
             if let Some(monitor) = window.primary_monitor().ok().flatten() {
                 let size = monitor.size();
                 let scale = monitor.scale_factor();
@@ -198,13 +297,9 @@ fn main() {
                     let _ = handle.emit("cursor-pos", &pos);
 
                     if !IS_DRAGGING.load(Ordering::Relaxed) {
-                        if let (Ok(wp), Ok(ws)) =
-                            (cursor_window.outer_position(), cursor_window.outer_size())
-                        {
-                            let inside = pos.x >= wp.x
-                                && pos.x < wp.x + ws.width as i32
-                                && pos.y >= wp.y
-                                && pos.y < wp.y + ws.height as i32;
+                        if let Some((x, y, w, h)) = window_rect(&cursor_window) {
+                            let inside =
+                                pos.x >= x && pos.x < x + w && pos.y >= y && pos.y < y + h;
                             if inside != cursor_over {
                                 cursor_over = inside;
                                 let _ = cursor_window.set_ignore_cursor_events(!inside);
@@ -221,7 +316,12 @@ fn main() {
             let system_ms = poll_system;
             std::thread::spawn(move || {
                 loop {
+                    #[cfg(windows)]
                     let state = poll_system_state();
+                    #[cfg(target_os = "macos")]
+                    let state = poll_system_state(
+                        on_main(&handle, sensors::system_state::front_app).unwrap_or_default(),
+                    );
                     let _ = handle.emit("system-state", state);
                     std::thread::sleep(std::time::Duration::from_millis(system_ms));
                 }
@@ -230,10 +330,17 @@ fn main() {
             // --- Keypress polling loop ---
             let handle = app.handle().clone();
             let key_ms = poll_keypress;
+            let sensor = std::sync::Arc::new(Mutex::new(KeypressSensor::new()));
             std::thread::spawn(move || {
-                let mut sensor = KeypressSensor::new();
                 loop {
-                    if let Some(cmd) = sensor.poll() {
+                    #[cfg(windows)]
+                    let pressed = sensor.lock().unwrap().poll();
+                    #[cfg(target_os = "macos")]
+                    let pressed = {
+                        let sensor = sensor.clone();
+                        on_main(&handle, move || sensor.lock().unwrap().poll()).flatten()
+                    };
+                    if let Some(cmd) = pressed {
                         let event = match cmd {
                             KeyCommand::Copy => "clipboard-copy",
                             KeyCommand::Paste => "clipboard-paste",

@@ -63,6 +63,12 @@ Clawd sits in the corner of your screen and watches. It knows when you're coding
 ### Download
 Grab `Clawd_3.0.0_x64-setup.exe` from [Releases](../../releases) and run it. That's it.
 
+### macOS
+
+Universal app (Apple Silicon and Intel), macOS 11 or later. On a Mac, `cargo tauri build` produces `Clawd.app` and a `.dmg`.
+
+Differences from Windows: the copy reaction follows any clipboard change, screenshots are Cmd+Shift+3/4/5, and Claude Code counts as focused when the front app is a terminal (or hosts a session) while a session is running.
+
 ### Build from source
 
 Requires [Rust](https://rustup.rs) and the Tauri CLI:
