@@ -16,6 +16,7 @@ html, body {
   position: relative;
   width: 220px;
   height: 260px;
+  transform-origin: 0 0; /* scaled to the window by renderer.js */
 }
 
 /* ---------- Clawd ---------- */
@@ -1193,70 +1194,3 @@ html, body {
   z-index: 2;
 }
 #instance-badge.show { opacity: 1; }
-
-/* ---------- stats toggle button ---------- */
-
-#stats-toggle {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(40,32,26,0.55);
-  color: #FDF6EC;
-  font-size: 14px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-#stats-toggle:hover { background: rgba(40,32,26,0.8); transform: scale(1.08); }
-
-/* ---------- token panel ---------- */
-
-#panel {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  right: 6px;
-  background: rgba(30, 24, 20, 0.88);
-  color: #FDF6EC;
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 12px;
-  line-height: 1.5;
-  transform: translateY(-12px);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-#panel.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
-
-#panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  font-size: 10px;
-  color: #E3A98A;
-  margin-bottom: 6px;
-}
-#close-btn {
-  background: none;
-  border: none;
-  color: #FDF6EC;
-  font-size: 15px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 2px;
-}
-#close-btn:hover { color: #FF9E7A; }
-
-.stat-row { display: flex; justify-content: space-between; }
-.stat-label { color: #C9B6A9; }
-.stat-value { font-variant-numeric: tabular-nums; font-weight: 600; }

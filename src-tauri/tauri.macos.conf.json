@@ -3,11 +3,11 @@
     "windows": [
       {
         "title": "Clawd",
-        "width": 220,
-        "height": 260,
+        "width": 110,
+        "height": 130,
         "decorations": false,
         "transparent": true,
-        "alwaysOnTop": true,
+        "alwaysOnBottom": true,
         "visibleOnAllWorkspaces": true,
         "acceptFirstMouse": true,
         "skipTaskbar": true,

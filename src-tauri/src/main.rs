@@ -1,14 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod sensors;
-
-use sensors::keypress::{KeyCommand, KeypressSensor};
-use sensors::system_state::poll_system_state;
-use sensors::token_stats::get_token_summary;
-
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use tauri::menu::MenuBuilder;
 use tauri::{Emitter, Manager, WebviewWindow};
 #[cfg(windows)]
 use tauri::PhysicalPosition;
@@ -45,8 +40,8 @@ fn load_config() -> serde_json::Value {
 
     // Fallback: embedded defaults
     serde_json::json!({
-        "poll": { "systemState": 2500, "cursor": 33, "keypress": 80, "tokens": 60000 },
-        "window": { "width": 220, "height": 260, "margin": 24 }
+        "poll": { "cursor": 33 },
+        "window": { "scale": 0.5, "margin": 24 }
     })
 }
 
@@ -125,25 +120,46 @@ fn window_rect(window: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
     Some((p.x, p.y, s.width, s.height))
 }
 
+fn work_area(window: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())?;
+    let area = monitor.work_area();
+    #[cfg(windows)]
+    return Some((
+        area.position.x,
+        area.position.y,
+        area.size.width as i32,
+        area.size.height as i32,
+    ));
+    #[cfg(target_os = "macos")]
+    {
+        let p = area.position.to_logical::<i32>(monitor.scale_factor());
+        let s = area.size.to_logical::<i32>(monitor.scale_factor());
+        Some((p.x, p.y, s.width, s.height))
+    }
+}
+
+/// Keep Clawd on the desktop itself: on every Space, and staying put when
+/// other windows are swept aside to show the desktop.
+#[cfg(target_os = "macos")]
+fn pin_to_desktop(window: &WebviewWindow) {
+    use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior as Behavior};
+    if let Ok(ptr) = window.ns_window() {
+        let ns_window = unsafe { &*ptr.cast::<NSWindow>() };
+        ns_window.setCollectionBehavior(
+            Behavior::CanJoinAllSpaces | Behavior::Stationary | Behavior::IgnoresCycle,
+        );
+    }
+}
+
 fn move_window(window: &WebviewWindow, x: i32, y: i32) {
     #[cfg(windows)]
     let _ = window.set_position(PhysicalPosition::new(x, y));
     #[cfg(target_os = "macos")]
     let _ = window.set_position(tauri::LogicalPosition::new(x, y));
-}
-
-/// Runs `f` on the main thread, where AppKit has to be used, and waits for it.
-#[cfg(target_os = "macos")]
-fn on_main<T: Send + 'static>(
-    app: &tauri::AppHandle,
-    f: impl FnOnce() -> T + Send + 'static,
-) -> Option<T> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let _ = tx.send(f());
-    })
-    .ok()?;
-    rx.recv().ok()
 }
 
 // --- Tauri commands ---
@@ -154,17 +170,11 @@ fn get_window_bounds(window: WebviewWindow) -> serde_json::Value {
     serde_json::json!({ "x": x, "y": y, "width": width, "height": height })
 }
 
+/// The part of the current display not covered by the menu bar or Dock/taskbar.
 #[tauri::command]
-fn get_screen_bounds(window: WebviewWindow) -> serde_json::Value {
-    if let Some(monitor) = window.primary_monitor().ok().flatten() {
-        #[cfg(windows)]
-        let size = monitor.size();
-        #[cfg(target_os = "macos")]
-        let size = monitor.size().to_logical::<u32>(monitor.scale_factor());
-        serde_json::json!({ "width": size.width, "height": size.height })
-    } else {
-        serde_json::json!({ "width": 1920, "height": 1080 })
-    }
+fn get_roam_area(window: WebviewWindow) -> serde_json::Value {
+    let (x, y, width, height) = work_area(&window).unwrap_or((0, 0, 1280, 720));
+    serde_json::json!({ "x": x, "y": y, "width": width, "height": height })
 }
 
 #[tauri::command]
@@ -197,30 +207,9 @@ fn walk_to(window: WebviewWindow, x: f64, y: f64) {
 }
 
 #[tauri::command]
-fn open_claude() {
-    #[cfg(target_os = "macos")]
-    std::thread::spawn(|| {
-        let _ = std::process::Command::new("/usr/bin/open")
-            .args(["-b", "com.anthropic.claudefordesktop"])
-            .status();
-    });
-
-    #[cfg(windows)]
-    use std::os::windows::process::CommandExt;
-    #[cfg(windows)]
-    let _ = std::process::Command::new("cmd")
-        .args(["/C", "start", "claude:"])
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
-        .spawn();
-}
-
-#[tauri::command]
-fn set_ignore_mouse_events(window: WebviewWindow, ignore: bool) {
-    if ignore {
-        let _ = window.set_ignore_cursor_events(true);
-    } else {
-        let _ = window.set_ignore_cursor_events(false);
-    }
+fn show_menu(window: WebviewWindow) -> tauri::Result<()> {
+    let menu = MenuBuilder::new(&window).text("quit", "Quit Clawd").build()?;
+    window.popup_menu(&menu)
 }
 
 // --- Main ---
@@ -229,9 +218,7 @@ fn main() {
     let config = load_config();
 
     let poll_cursor = config["poll"]["cursor"].as_u64().unwrap_or(33);
-    let poll_system = config["poll"]["systemState"].as_u64().unwrap_or(2500);
-    let poll_keypress = config["poll"]["keypress"].as_u64().unwrap_or(80);
-    let poll_tokens = config["poll"]["tokens"].as_u64().unwrap_or(60000);
+    let scale = config["window"]["scale"].as_f64().unwrap_or(0.5).clamp(0.2, 2.0);
     let win_margin = config["window"]["margin"].as_i64().unwrap_or(24) as i32;
 
     tauri::Builder::default()
@@ -240,14 +227,18 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_window_bounds,
-            get_screen_bounds,
+            get_roam_area,
             drag_start,
             drag_end,
             drag_move,
             walk_to,
-            open_claude,
-            set_ignore_mouse_events,
+            show_menu,
         ])
+        .on_menu_event(|app, event| {
+            if event.id() == "quit" {
+                app.exit(0);
+            }
+        })
         .setup(move |app| {
             let window = app.get_webview_window("main").unwrap();
 
@@ -255,32 +246,23 @@ fn main() {
             {
                 // No Dock icon, and never take focus from the app in use
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-                sensors::system_state::watch_spotify();
+                pin_to_desktop(&window);
             }
 
-            // Position at bottom-right (on macOS, clear of the Dock)
-            #[cfg(target_os = "macos")]
-            if let Some(monitor) = window.primary_monitor().ok().flatten() {
-                let scale = monitor.scale_factor();
-                let area = monitor.work_area();
-                let pos = area.position.to_logical::<i32>(scale);
-                let size = area.size.to_logical::<i32>(scale);
+            let (w, h) = ((220.0 * scale).round(), (260.0 * scale).round());
+            let _ = window.set_size(tauri::LogicalSize::new(w, h));
+
+            // Start at the bottom-right, clear of the Dock/taskbar
+            if let Some((x, y, width, height)) = work_area(&window) {
+                #[cfg(windows)]
+                let dpi = window.scale_factor().unwrap_or(1.0);
+                #[cfg(target_os = "macos")]
+                let dpi = 1.0;
                 move_window(
                     &window,
-                    pos.x + size.width - 220 - win_margin,
-                    pos.y + size.height - 260 - win_margin,
+                    x + width - (w * dpi) as i32 - win_margin,
+                    y + height - (h * dpi) as i32 - win_margin,
                 );
-            }
-            #[cfg(windows)]
-            if let Some(monitor) = window.primary_monitor().ok().flatten() {
-                let size = monitor.size();
-                let scale = monitor.scale_factor();
-                let w = (size.width as f64 / scale) as i32;
-                let h = (size.height as f64 / scale) as i32;
-                let _ = window.set_position(PhysicalPosition::new(
-                    w - 220 - win_margin,
-                    h - 260 - win_margin,
-                ));
             }
 
             // Start click-through (Rust cursor loop toggles it)
@@ -308,58 +290,6 @@ fn main() {
                     }
 
                     std::thread::sleep(std::time::Duration::from_millis(cursor_ms));
-                }
-            });
-
-            // --- System state polling loop ---
-            let handle = app.handle().clone();
-            let system_ms = poll_system;
-            std::thread::spawn(move || {
-                loop {
-                    #[cfg(windows)]
-                    let state = poll_system_state();
-                    #[cfg(target_os = "macos")]
-                    let state = poll_system_state(
-                        on_main(&handle, sensors::system_state::front_app).unwrap_or_default(),
-                    );
-                    let _ = handle.emit("system-state", state);
-                    std::thread::sleep(std::time::Duration::from_millis(system_ms));
-                }
-            });
-
-            // --- Keypress polling loop ---
-            let handle = app.handle().clone();
-            let key_ms = poll_keypress;
-            let sensor = std::sync::Arc::new(Mutex::new(KeypressSensor::new()));
-            std::thread::spawn(move || {
-                loop {
-                    #[cfg(windows)]
-                    let pressed = sensor.lock().unwrap().poll();
-                    #[cfg(target_os = "macos")]
-                    let pressed = {
-                        let sensor = sensor.clone();
-                        on_main(&handle, move || sensor.lock().unwrap().poll()).flatten()
-                    };
-                    if let Some(cmd) = pressed {
-                        let event = match cmd {
-                            KeyCommand::Copy => "clipboard-copy",
-                            KeyCommand::Paste => "clipboard-paste",
-                            KeyCommand::Screenshot => "screenshot-taken",
-                        };
-                        let _ = handle.emit(event, ());
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(key_ms));
-                }
-            });
-
-            // --- Token stats polling loop ---
-            let handle = app.handle().clone();
-            let token_ms = poll_tokens;
-            std::thread::spawn(move || {
-                loop {
-                    let stats = get_token_summary();
-                    let _ = handle.emit("token-stats", stats);
-                    std::thread::sleep(std::time::Duration::from_millis(token_ms));
                 }
             });
 
