@@ -1,6 +1,6 @@
 # Clawd
 
-A small desktop pet that lives on your desktop, behind your other windows, and wanders around doing random things. Built with Tauri v2 + Rust.
+A small desktop pet that wanders around your desktop, and walks and sits on your app windows, doing random things. Built with Tauri v2 + Rust.
 
 ![Clawd idle](media/idle.png)
 
@@ -33,11 +33,13 @@ A small desktop pet that lives on your desktop, behind your other windows, and w
 
 Clawd strolls around the desktop and, at random intervals, looks around, scratches, bounces, dances, naps, stretches, has a coffee, poses for a photo, does the thug life bit or catches a parachute banner.
 
+On macOS, when an app window is open he hops onto its top edge, rides along when it moves and jumps across when you switch windows. If a window reaches the top of the screen he uses its bottom edge instead. With no windows open he roams the desktop.
+
 - Click: happy bounce
 - Drag: pick it up and put it somewhere else
 - Right-click: quit
 
-It does not watch your apps, keys, clipboard or files; only the cursor position, so its eyes can follow it.
+It does not watch your apps, keys, clipboard or files; only the cursor position (for its eyes) and, on macOS, where windows are.
 
 ## Install
 

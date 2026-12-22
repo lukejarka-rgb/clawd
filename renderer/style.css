@@ -1194,3 +1194,19 @@ html, body {
   z-index: 2;
 }
 #instance-badge.show { opacity: 1; }
+
+/* ---------- sitting on a window's edge ---------- */
+
+.sitting #body-svg { transform: translateY(16px); }
+.sitting #shadow { opacity: 0; }
+.sitting .leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: dangle 1.6s infinite ease-in-out;
+}
+.sitting .leg:nth-of-type(even) { animation-delay: -0.8s; }
+
+@keyframes dangle {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(14deg); }
+}

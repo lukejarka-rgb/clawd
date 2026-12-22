@@ -19,6 +19,7 @@
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   let bounds = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+  let press = null;
   const refreshBounds = async () => { bounds = await invoke('get_window_bounds'); };
   refreshBounds();
 
@@ -42,13 +43,126 @@
     eyes.style.transform = '';
   }
 
-  const rest = () => pose('state-awake idle-rest');
+  const rest = () => pose('state-awake idle-rest' + (perch && sitting ? ' sitting' : ''));
+
+  function moveTo(x, y) {
+    bounds.x = x;
+    bounds.y = y;
+    invoke('walk_to', { x: Math.round(x), y: Math.round(y) });
+  }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+
+  // ---------------- standing on app windows ----------------
+  // `perch` is the ledge of the front app window, or null for the open desktop.
+  // `along` is how far along the ledge Clawd is, so he rides with the window.
+
+  // Body and feet within the 220x260 artwork
+  const BODY = { left: 66, right: 154, feet: 230 };
+
+  let perch = null;
+  let along = 0;
+  let sitting = false;
+  let hopping = false;
+
+  const unit = () => bounds.width / 220;
+  const maxAlong = () => perch.right - perch.left - (BODY.right - BODY.left) * unit();
+
+  function perchSpot() {
+    along = clamp(along, 0, maxAlong());
+    return {
+      x: perch.left + along - BODY.left * unit(),
+      y: perch.y - BODY.feet * unit(),
+    };
+  }
+
+  function standOnPerch() {
+    const spot = perchSpot();
+    moveTo(spot.x, spot.y);
+  }
+
+  // Jump in an arc from wherever he is onto the current ledge.
+  async function hopToPerch() {
+    await refreshBounds();
+    if (!perch) return;
+    const from = { x: bounds.x, y: bounds.y };
+    along = from.x + BODY.left * unit() - perch.left;
+    // Coming from the side, land a little way in rather than on the corner.
+    if (along < 0 || along > maxAlong()) along = clamp(along, rand(0, 80), maxAlong() - rand(0, 80));
+
+    const far = Math.hypot(perchSpot().x - from.x, perchSpot().y - from.y);
+    if (far > 3) {
+      const duration = clamp(far * 1.4, 350, 1100);
+      const height = clamp(far * 0.25, 20, 90);
+      sitting = false;
+      pose('state-walk' + (perchSpot().x < from.x ? ' walk-left' : ''));
+      hopping = true;
+      try {
+        for (let t = 0, last = performance.now(); t < 1;) {
+          await wait(16);
+          const now = performance.now();
+          t = Math.min(1, t + Math.min(now - last, 50) / duration);
+          last = now;
+          if (!perch) return;
+          const to = perchSpot(); // may still be moving
+          moveTo(
+            from.x + (to.x - from.x) * t,
+            from.y + (to.y - from.y) * t - height * 4 * t * (1 - t),
+          );
+        }
+      } finally {
+        hopping = false;
+      }
+    }
+    sitting = Math.random() < 0.5;
+  }
+
+  listen('perch', ({ payload }) => {
+    const before = perch;
+    perch = payload;
+    if (press) return; // being held; sorted out on release
+    if (perch && before && perch.id === before.id) {
+      const moved = perch.left !== before.left || perch.y !== before.y || perch.right !== before.right;
+      if (moved && !hopping) standOnPerch();
+    } else if (perch) {
+      live(hopToPerch);
+    } else if (before) {
+      sitting = false;
+      live(); // window closed: carry on across the desktop
+    }
+  });
 
   // ---------------- walking ----------------
 
   const SPEED = 45; // points per second
 
+  async function walkOnPerch() {
+    sitting = false;
+    const room = { left: along, right: maxAlong() - along };
+    let dir = Math.random() < 0.5 ? -1 : 1;
+    if (dir < 0 && room.left < 40) dir = 1;
+    if (dir > 0 && room.right < 40) dir = -1;
+    const target = clamp(along + dir * rand(60, 400), 0, maxAlong());
+    if (Math.abs(target - along) < 5) return;
+    dir = Math.sign(target - along);
+    pose('state-walk' + (dir < 0 ? ' walk-left' : ''));
+
+    let last = performance.now();
+    while (perch && (target - along) * dir > 0) {
+      await wait(16);
+      const now = performance.now();
+      along += dir * SPEED * Math.min(now - last, 50) / 1000;
+      last = now;
+      if ((target - along) * dir <= 0) along = target;
+      if (!perch) return;
+      const before = along;
+      standOnPerch();
+      if (along !== before) return; // the window shrank under him
+    }
+  }
+
   async function walk() {
+    if (perch) return walkOnPerch();
     const area = await invoke('get_roam_area');
     await refreshBounds();
     const from = { x: bounds.x, y: bounds.y };
@@ -56,7 +170,6 @@
     const minY = area.y;
     const maxX = area.x + area.width - bounds.width;
     const maxY = area.y + area.height - bounds.height;
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 
     // Head for whichever side has room; mostly sideways, drifting up or down.
     const room = { left: from.x - minX, right: maxX - from.x };
@@ -82,9 +195,7 @@
       travelled = Math.min(length, travelled + SPEED * Math.min(now - last, 50) / 1000);
       last = now;
       const t = travelled / length;
-      bounds.x = from.x + (to.x - from.x) * t;
-      bounds.y = from.y + (to.y - from.y) * t;
-      invoke('walk_to', { x: Math.round(bounds.x), y: Math.round(bounds.y) });
+      moveTo(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
     }
   }
 
@@ -141,6 +252,21 @@
     ]),
   };
 
+  // Sit on the edge of the window, legs dangling
+  const sit = async () => {
+    sitting = true;
+    const steps = [];
+    for (let i = 0, n = 2 + Math.floor(rand(0, 4)); i < n; i++) {
+      steps.push(['state-awake idle-rest sitting', rand(2500, 6000)]);
+      steps.push([pick([
+        'state-awake idle-look-left sitting',
+        'state-awake idle-look-right sitting',
+        'state-awake vibing sitting',
+      ]), rand(2000, 5000)]);
+    }
+    await poses(steps);
+  };
+
   let lastActivity = null;
 
   async function live(first) {
@@ -150,9 +276,13 @@
       for (;;) {
         rest();
         await wait(rand(1500, 8000));
-        if (Math.random() < 0.55) {
+        const roll = Math.random();
+        if (perch && roll < 0.35) {
+          await sit();
+        } else if (roll < (perch ? 0.7 : 0.55)) {
           await walk();
         } else {
+          sitting = false;
           lastActivity = pick(Object.keys(ACTIVITIES).filter((a) => a !== lastActivity));
           await ACTIVITIES[lastActivity]();
         }
@@ -178,8 +308,6 @@
 
   // ---------------- click, drag, right-click ----------------
 
-  let press = null;
-
   clawd.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || e.ctrlKey) return;
     run++; // stand still while held
@@ -202,7 +330,9 @@
     press = null;
     invoke('drag_end');
     await refreshBounds();
-    live(moved ? null : ACTIVITIES.bounce);
+    sitting = false;
+    if (moved) live(perch && hopToPerch);
+    else live(ACTIVITIES.bounce);
   });
 
   window.addEventListener('contextmenu', (e) => {

@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(any(target_os = "macos", test))]
+mod perch;
+
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -212,6 +215,59 @@ fn show_menu(window: WebviewWindow) -> tauri::Result<()> {
     window.popup_menu(&menu)
 }
 
+/// Emits "perch" whenever the ledge Clawd should be on appears, moves or goes.
+#[cfg(target_os = "macos")]
+fn follow_front_window(handle: tauri::AppHandle, window: WebviewWindow, clawd_height: f64) {
+    use std::time::{Duration, Instant};
+
+    let mut areas: Vec<perch::Rect> = Vec::new();
+    let mut areas_at: Option<Instant> = None;
+    let mut current: Option<perch::Perch> = None;
+    let mut candidate: (Option<i64>, Instant) = (None, Instant::now());
+    let mut last_change = Instant::now();
+    let mut last_sent: Option<Instant> = None;
+
+    loop {
+        if areas_at.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
+            areas_at = Some(Instant::now());
+            areas = window
+                .available_monitors()
+                .unwrap_or_default()
+                .iter()
+                .map(|m| {
+                    let area = m.work_area();
+                    let p = area.position.to_logical::<f64>(m.scale_factor());
+                    let s = area.size.to_logical::<f64>(m.scale_factor());
+                    perch::Rect { x: p.x, y: p.y, w: s.width, h: s.height }
+                })
+                .collect();
+        }
+
+        let found = perch::find_perch(&perch::app_windows(), &areas, clawd_height);
+        let id = found.as_ref().map(|p| p.id);
+        if id != candidate.0 {
+            candidate = (id, Instant::now());
+        }
+        // A different window has to stay in front briefly before he moves to it.
+        let settled = id == current.as_ref().map(|p| p.id)
+            || candidate.1.elapsed() > Duration::from_millis(350);
+        let changed = settled && found != current;
+        if changed {
+            current = found;
+            last_change = Instant::now();
+        }
+        // Repeat now and then in case the page was not listening yet.
+        if changed || last_sent.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
+            last_sent = Some(Instant::now());
+            let _ = handle.emit("perch", &current);
+        }
+
+        // Track closely while a window is being moved, otherwise check lazily.
+        let moving = last_change.elapsed() < Duration::from_secs(1);
+        std::thread::sleep(Duration::from_millis(if moving { 25 } else { 120 }));
+    }
+}
+
 // --- Main ---
 
 fn main() {
@@ -280,8 +336,11 @@ fn main() {
 
                     if !IS_DRAGGING.load(Ordering::Relaxed) {
                         if let Some((x, y, w, h)) = window_rect(&cursor_window) {
-                            let inside =
-                                pos.x >= x && pos.x < x + w && pos.y >= y && pos.y < y + h;
+                            // Only his body takes clicks, not the empty space around him
+                            let inside = pos.x >= x + w * 15 / 100
+                                && pos.x < x + w * 85 / 100
+                                && pos.y >= y + h * 58 / 100
+                                && pos.y < y + h * 95 / 100;
                             if inside != cursor_over {
                                 cursor_over = inside;
                                 let _ = cursor_window.set_ignore_cursor_events(!inside);
@@ -292,6 +351,13 @@ fn main() {
                     std::thread::sleep(std::time::Duration::from_millis(cursor_ms));
                 }
             });
+
+            // --- Follow the front app window, so Clawd can stand on it ---
+            #[cfg(target_os = "macos")]
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || follow_front_window(handle, window, 72.0 * scale));
+            }
 
             Ok(())
         })

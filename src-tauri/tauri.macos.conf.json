@@ -7,7 +7,7 @@
         "height": 130,
         "decorations": false,
         "transparent": true,
-        "alwaysOnBottom": true,
+        "alwaysOnTop": true,
         "visibleOnAllWorkspaces": true,
         "acceptFirstMouse": true,
         "skipTaskbar": true,
