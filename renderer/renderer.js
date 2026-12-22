@@ -26,6 +26,14 @@
   // ---------------- interruptible steps ----------------
   // Clicking or dragging bumps `run`; whatever Clawd was doing then stops.
 
+  // ---------------- what he notices ----------------
+
+  let papers = 0; // pages carried on his head, 0-3
+  let music = false;
+  let track = null;
+  let battery = null; // { level, plugged }, or null without one
+  const isLow = () => !!battery && !battery.plugged && battery.level <= 20;
+
   const INTERRUPTED = Symbol('interrupted');
   let run = 0;
 
@@ -37,13 +45,19 @@
   }
 
   function pose(classes) {
-    clawd.className = 'interactive ' + classes;
+    clawd.className = 'interactive ' + classes
+      + (music ? ' music' : '')
+      + (isLow() ? ' low-battery' : '');
+    // While he is copying, the new page has not reached his head yet
+    if (!classes.includes('do-copy')) clawd.dataset.papers = papers;
     stage.className = '';
     coffeeStation.classList.toggle('visible', classes === 'state-action');
     eyes.style.transform = '';
   }
 
-  const rest = () => pose('state-awake idle-rest' + (perch && sitting ? ' sitting' : ''));
+  // Front-facing pose, legs over the edge if he is sitting
+  const awake = (classes) => 'state-awake ' + classes + (perch && sitting ? ' sitting' : '');
+  const rest = () => pose(awake(music ? 'dance dance-groove' : 'idle-rest'));
 
   function moveTo(x, y) {
     bounds.x = x;
@@ -134,7 +148,7 @@
 
   // ---------------- walking ----------------
 
-  const SPEED = 45; // points per second
+  const speed = () => (isLow() ? 24 : 45); // points per second
 
   async function walkOnPerch() {
     sitting = false;
@@ -151,7 +165,7 @@
     while (perch && (target - along) * dir > 0) {
       await wait(16);
       const now = performance.now();
-      along += dir * SPEED * Math.min(now - last, 50) / 1000;
+      along += dir * speed() * Math.min(now - last, 50) / 1000;
       last = now;
       if ((target - along) * dir <= 0) along = target;
       if (!perch) return;
@@ -192,7 +206,7 @@
       await wait(16);
       const now = performance.now();
       // Cap the step so Clawd never teleports after being paused.
-      travelled = Math.min(length, travelled + SPEED * Math.min(now - last, 50) / 1000);
+      travelled = Math.min(length, travelled + speed() * Math.min(now - last, 50) / 1000);
       last = now;
       const t = travelled / length;
       moveTo(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
@@ -232,16 +246,15 @@
       ['state-awake idle-thug-pose', 3000],
       ['state-awake idle-thug-off', 500],
     ]),
-    dance: () => poses([['state-awake vibing', rand(6000, 14000)]]),
+    dance: async () => {
+      let previous = null;
+      for (let i = 0, n = 2 + Math.floor(rand(0, 3)); i < n; i++) {
+        previous = pick(['groove', 'hop', 'spin', 'wave', 'bop'].filter((m) => m !== previous));
+        await poses([['state-awake dance dance-' + previous, rand(2400, 5000)]]);
+      }
+    },
     photo: () => poses([['state-cheese', 2500]]),
     nap: () => poses([['state-drowsy', 4500], ['state-asleep', rand(12000, 35000)]]),
-    parachute: () => poses([
-      ['state-awake idle-ignored-click', 500],
-      ['state-awake idle-ignored-press', 300],
-      ['state-awake idle-ignored-drop', 1400],
-      ['state-awake idle-ignored-hold', 4000],
-      ['state-awake idle-ignored-away', 900],
-    ]),
     coffee: () => atDesk([
       ['coffee-pour', 2500], ['coffee-grab', 1000], ['coffee-drink', 1200],
       ['coffee-sip', 1500], ['coffee-return', 800],
@@ -252,16 +265,89 @@
     ]),
   };
 
+  // ---------------- reactions ----------------
+
+  const REACTIONS = {
+    copy: () => poses([[awake('do-copy'), 1600], [awake('do-catch'), 650]]),
+    paste: () => poses([[awake('do-paste'), 2000]]),
+    plugIn: () => poses([
+      [awake('do-plug'), 600],
+      [awake('do-charge'), 2800],
+      [awake('idle-rest show-battery'), 700],
+    ]),
+    unplug: () => poses([[awake('do-unplug'), 2600]]),
+    low: () => poses([[awake('do-low'), 3200]]),
+    full: () => poses([['state-happy show-battery', 2200], ['state-happy settling show-battery', 900]]),
+    musicOn: async () => {
+      await poses([[awake('idle-rest do-headphones'), 750]]);
+      sitting = false;
+      await ACTIVITIES.dance();
+    },
+    musicOff: () => poses([[awake('idle-rest do-headphones-off'), 900]]),
+    newSong: () => poses([['state-awake dance dance-spin do-newsong', 1200]]),
+  };
+
+  // Something happened: drop everything and react. If he is mid-jump or being
+  // held, he reacts as soon as he is free.
+  let pending = null;
+  function react(name) {
+    if (press || hopping) pending = name;
+    else live(REACTIONS[name]);
+  }
+
+  listen('copy', () => {
+    papers = Math.min(3, papers + 1);
+    react('copy');
+  });
+
+  listen('paste', () => {
+    papers = Math.max(0, papers - 1);
+    react('paste');
+  });
+
+  listen('mood', ({ payload }) => {
+    const was = { battery, music, track, low: isLow() };
+    battery = payload.battery;
+    music = payload.playing;
+    track = payload.track;
+
+    if (battery) {
+      const { level, plugged } = battery;
+      clawd.style.setProperty('--level', level / 100);
+      clawd.dataset.battery = level <= 20 ? 'low' : level <= 50 ? 'mid' : 'ok';
+      document.getElementById('battery-text').textContent = level;
+    }
+
+    if (battery && was.battery && battery.plugged !== was.battery.plugged) {
+      react(battery.plugged ? 'plugIn' : 'unplug');
+    } else if (isLow() && !was.low) {
+      react('low');
+    } else if (battery?.plugged && was.battery && battery.level === 100 && was.battery.level < 100) {
+      react('full');
+    } else if (music !== was.music) {
+      react(music ? 'musicOn' : 'musicOff');
+    } else if (music && was.track && track !== was.track) {
+      react('newSong');
+    }
+  });
+
+  // What he might do next, depending on how he feels
+  function options() {
+    if (isLow()) return ['nap', 'nap', 'lookAround', 'low', 'low', 'scratch'];
+    if (music) return ['dance', 'dance', 'dance', 'coffee', 'bounce', 'photo'];
+    return Object.keys(ACTIVITIES);
+  }
+
   // Sit on the edge of the window, legs dangling
   const sit = async () => {
     sitting = true;
     const steps = [];
     for (let i = 0, n = 2 + Math.floor(rand(0, 4)); i < n; i++) {
-      steps.push(['state-awake idle-rest sitting', rand(2500, 6000)]);
+      steps.push([music ? 'state-awake dance dance-groove sitting' : 'state-awake idle-rest sitting', rand(2500, 6000)]);
+      if (music) continue;
       steps.push([pick([
         'state-awake idle-look-left sitting',
         'state-awake idle-look-right sitting',
-        'state-awake vibing sitting',
       ]), rand(2000, 5000)]);
     }
     await poses(steps);
@@ -274,17 +360,22 @@
     try {
       if (first) await first();
       for (;;) {
+        while (pending) {
+          const next = pending;
+          pending = null;
+          await REACTIONS[next]();
+        }
         rest();
         await wait(rand(1500, 8000));
         const roll = Math.random();
-        if (perch && roll < 0.35) {
+        if (perch && roll < (music ? 0.15 : 0.35)) {
           await sit();
-        } else if (roll < (perch ? 0.7 : 0.55)) {
+        } else if (roll < (perch ? 0.7 : 0.55) - (music ? 0.2 : 0)) {
           await walk();
         } else {
           sitting = false;
-          lastActivity = pick(Object.keys(ACTIVITIES).filter((a) => a !== lastActivity));
-          await ACTIVITIES[lastActivity]();
+          lastActivity = pick(options().filter((a) => a !== lastActivity));
+          await (ACTIVITIES[lastActivity] || REACTIONS[lastActivity])();
         }
       }
     } catch (e) {

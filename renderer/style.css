@@ -96,18 +96,6 @@ html, body {
   30%, 70% { transform: translate(0, 1px) scale(1.02, 0.96); }
 }
 
-/* ---------- LOW BATTERY ---------- */
-
-.low-battery #low-battery {
-  opacity: 1;
-  animation: battery-pulse 1.5s infinite ease-in-out;
-}
-
-@keyframes battery-pulse {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 1; }
-}
-
 /* ---------- THUG LIFE (idle sub-state) ---------- */
 
 /* Phase 1: right hand swings shades on from right */
@@ -203,62 +191,6 @@ html, body {
   15%, 85% { transform: translate(0.5px, 0); }
 }
 
-/* ---------- VIBING (Spotify playing while idle) ---------- */
-
-.state-awake.vibing .pose-awake { display: block; }
-.state-awake.vibing #headphones { opacity: 1; transition: opacity 0.4s ease; }
-.state-awake.vibing #eyes { opacity: 0; }
-.state-awake.vibing #vibe-eyes { opacity: 1; }
-.state-awake.vibing #music-notes { opacity: 1; }
-
-.state-awake.vibing #master-group {
-  animation: vibe-bob 0.6s infinite ease-in-out !important;
-  transform-origin: 7.5px 13px;
-}
-
-.state-awake.vibing .arm-l {
-  animation: vibe-arm-l 0.6s infinite ease-in-out;
-  transform-origin: 1px 10px;
-}
-.state-awake.vibing .arm-r {
-  animation: vibe-arm-r 0.6s infinite ease-in-out;
-  transform-origin: 14px 10px;
-}
-
-@keyframes vibe-bob {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-1.5px) scaleY(0.97); }
-}
-
-@keyframes vibe-arm-l {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-15deg); }
-}
-
-@keyframes vibe-arm-r {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(15deg); }
-}
-
-/* Music notes floating up */
-.note-l1 { animation: note-float-l 2.4s infinite ease-out; }
-.note-l2 { animation: note-float-l 2.4s infinite ease-out 1.2s; }
-.note-r1 { animation: note-float-r 2.4s infinite ease-out 0.6s; }
-.note-r2 { animation: note-float-r 2.4s infinite ease-out 1.8s; }
-
-@keyframes note-float-l {
-  0%   { transform: translate(0, 0) scale(0.5); opacity: 0; }
-  15%  { opacity: 0.9; }
-  50%  { transform: translate(-2px, -6px) scale(0.8); opacity: 0.7; }
-  100% { transform: translate(-3px, -12px) scale(1); opacity: 0; }
-}
-@keyframes note-float-r {
-  0%   { transform: translate(0, 0) scale(0.5); opacity: 0; }
-  15%  { opacity: 0.9; }
-  50%  { transform: translate(2px, -6px) scale(0.8); opacity: 0.7; }
-  100% { transform: translate(3px, -12px) scale(1); opacity: 0; }
-}
-
 /* ---------- STATE: WALKING ---------- */
 
 .state-walk .pose-walk { display: block; }
@@ -320,203 +252,6 @@ html, body {
   transform: scaleX(-1);
 }
 
-/* ---------- IGNORED (remote + parachute banner) ---------- */
-
-#ignored-banner {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 100;
-}
-
-#parachute {
-  font-size: 24px;
-  line-height: 1;
-}
-
-#banner-sign {
-  background: #FFF;
-  border: 2px solid #333;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 800;
-  text-align: center;
-  color: #111;
-  white-space: nowrap;
-  box-shadow: 1px 2px 4px rgba(0,0,0,0.3);
-}
-
-/* Remote click: arm raises holding remote */
-.idle-ignored-click .arm-r {
-  animation: remote-raise 0.3s ease-out forwards !important;
-  transform-origin: 14px 10px;
-}
-.idle-ignored-click #remote-prop { opacity: 1; }
-
-@keyframes remote-raise {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(-25deg); }
-}
-
-/* Button press: arm nudges */
-.idle-ignored-press .arm-r {
-  transform: rotate(-25deg);
-  transform-origin: 14px 10px;
-  animation: remote-press 0.15s ease-in-out !important;
-}
-.idle-ignored-press #remote-prop { opacity: 1; }
-
-@keyframes remote-press {
-  0% { transform: rotate(-25deg); }
-  50% { transform: rotate(-20deg); }
-  100% { transform: rotate(-25deg); }
-}
-
-/* Banner drops */
-.idle-ignored-drop #ignored-banner {
-  opacity: 1;
-  animation: banner-drop 1.2s ease-out forwards;
-}
-.idle-ignored-drop .arm-r {
-  transform: rotate(-25deg);
-  transform-origin: 14px 10px;
-}
-.idle-ignored-drop #remote-prop { opacity: 1; }
-
-@keyframes banner-drop {
-  0% { top: -60px; opacity: 0; }
-  20% { opacity: 1; }
-  100% { top: 10px; opacity: 1; }
-}
-
-/* Banner holding (sway) */
-.idle-ignored-hold #ignored-banner {
-  opacity: 1;
-  top: 10px;
-  animation: banner-sway 2s ease-in-out infinite;
-}
-.idle-ignored-hold .arm-r {
-  transform: rotate(-25deg);
-  transform-origin: 14px 10px;
-}
-.idle-ignored-hold #remote-prop { opacity: 1; }
-
-@keyframes banner-sway {
-  0%, 100% { transform: translateX(-50%) rotate(-2deg); }
-  50% { transform: translateX(-50%) rotate(2deg); }
-}
-
-/* Banner away */
-.idle-ignored-away #ignored-banner {
-  opacity: 1;
-  animation: banner-away 0.8s ease-in forwards;
-}
-
-@keyframes banner-away {
-  0% { top: 10px; opacity: 1; }
-  100% { top: -60px; opacity: 0; }
-}
-
-/* ---------- COPY/PASTE DETECTION (awake — front-facing only) ---------- */
-
-/* --- Copy: right arm raises with paper --- */
-
-.state-awake.copy-grab .arm-r {
-  animation: copy-raise 0.3s ease-out forwards !important;
-  transform-origin: 14px 10px;
-}
-.state-awake.copy-grab #copy-prop {
-  opacity: 1;
-  animation: copy-paper-in 0.3s ease-out forwards;
-}
-
-@keyframes copy-raise {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(-35deg); }
-}
-@keyframes copy-paper-in {
-  0% { transform: translate(2px, 3px); opacity: 0; }
-  100% { transform: translate(0, 0); opacity: 1; }
-}
-
-.state-awake.copy-hold .arm-r {
-  transform: rotate(-35deg) !important;
-  transform-origin: 14px 10px;
-  animation: none !important;
-}
-.state-awake.copy-hold #copy-prop { opacity: 1; }
-.state-awake.copy-hold #eyes {
-  transform: translate(1px, 0) !important;
-  transition: transform 0.15s ease;
-}
-
-.state-awake.copy-done .arm-r {
-  animation: copy-lower 0.3s ease-in forwards !important;
-  transform-origin: 14px 10px;
-}
-.state-awake.copy-done #copy-prop {
-  animation: copy-paper-out 0.3s ease-in forwards;
-}
-
-@keyframes copy-lower {
-  0% { transform: rotate(-35deg); }
-  100% { transform: rotate(0deg); }
-}
-@keyframes copy-paper-out {
-  0% { transform: translate(0, 0); opacity: 1; }
-  100% { transform: translate(2px, 3px); opacity: 0; }
-}
-
-/* --- Paste: left arm raises with pencil --- */
-
-.state-awake.paste-grab .arm-l {
-  animation: paste-raise 0.3s ease-out forwards !important;
-  transform-origin: 1px 10px;
-}
-.state-awake.paste-grab #paste-prop {
-  opacity: 1;
-  animation: paste-pencil-in 0.3s ease-out forwards;
-}
-
-@keyframes paste-raise {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(35deg); }
-}
-@keyframes paste-pencil-in {
-  0% { transform: translate(-2px, 3px); opacity: 0; }
-  100% { transform: translate(0, 0); opacity: 1; }
-}
-
-.state-awake.paste-hold .arm-l {
-  transform: rotate(35deg) !important;
-  transform-origin: 1px 10px;
-  animation: none !important;
-}
-.state-awake.paste-hold #paste-prop { opacity: 1; }
-
-.state-awake.paste-done .arm-l {
-  animation: paste-lower 0.3s ease-in forwards !important;
-  transform-origin: 1px 10px;
-}
-.state-awake.paste-done #paste-prop {
-  animation: paste-pencil-out 0.3s ease-in forwards;
-}
-
-@keyframes paste-lower {
-  0% { transform: rotate(35deg); }
-  100% { transform: rotate(0deg); }
-}
-@keyframes paste-pencil-out {
-  0% { transform: translate(0, 0); opacity: 1; }
-  100% { transform: translate(-2px, 3px); opacity: 0; }
-}
-
 /* ---------- PUPPET RIG: unified front-facing SVG part switching ---------- */
 
 /* Raised arms hidden by default */
@@ -524,32 +259,24 @@ html, body {
 
 /* All three front-facing states reuse the awake SVG */
 .state-happy .pose-awake,
-.state-cheese .pose-awake,
-.state-charging .pose-awake { display: block; }
+.state-cheese .pose-awake { display: block; }
 
 /* Hide normal eyes, show happy ^_^ eyes */
 .state-happy #eyes,
-.state-cheese #eyes,
-.state-charging #eyes { opacity: 0; }
+.state-cheese #eyes { opacity: 0; }
 
 .state-happy #happy-eyes,
-.state-cheese #happy-eyes,
-.state-charging #happy-eyes { opacity: 1; }
+.state-cheese #happy-eyes { opacity: 1; }
 
 /* Blush for cheese/charging */
-.state-cheese #blush,
-.state-charging #blush { opacity: 1; }
+.state-cheese #blush { opacity: 1; }
 
 /* Cheese/Charging: swap to raised arms */
 .state-cheese #arm-left,
-.state-cheese #arm-right,
-.state-charging #arm-left,
-.state-charging #arm-right { display: none; }
+.state-cheese #arm-right { display: none; }
 
 .state-cheese .arm-raised-l,
-.state-cheese .arm-raised-r,
-.state-charging .arm-raised-l,
-.state-charging .arm-raised-r { display: block; }
+.state-cheese .arm-raised-r { display: block; }
 
 /* ---------- STATE: HAPPY (puppet rig) ---------- */
 
@@ -574,8 +301,8 @@ html, body {
 
 .state-happy #sparkles { opacity: 1; }
 
-/* Headphones stay on when vibing during happy bounce */
-.state-happy.vibing #headphones { opacity: 1; }
+/* Headphones stay on with music during happy bounce */
+.state-happy.music #headphones { opacity: 1; }
 
 .state-happy.settling #master-group { animation: none !important; }
 .state-happy.settling #shadow { animation: none; }
@@ -626,76 +353,6 @@ html, body {
   8% { opacity: 0.9; }
   30% { opacity: 0.3; }
   100% { opacity: 0; }
-}
-
-/* ---------- STATE: CHARGING (puppet rig) ---------- */
-
-.state-charging #master-group {
-  animation: charge-jump 0.6s ease-in-out 4 !important;
-  transform-origin: 7.5px 15px;
-}
-
-@keyframes charge-jump {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  15% { transform: translateY(0) scaleY(0.88); }
-  35% { transform: translateY(-8px) scaleY(1.04); }
-  50% { transform: translateY(-10px) scaleY(1); }
-  65% { transform: translateY(-8px) scaleY(1.04); }
-  85% { transform: translateY(0) scaleY(0.88); }
-}
-
-.state-charging #shadow {
-  animation: charge-shadow-kf 0.6s ease-in-out 4;
-  transform-origin: 7.5px 15.5px;
-}
-@keyframes charge-shadow-kf {
-  0%, 100% { transform: scale(1); opacity: 0.4; }
-  15% { transform: scale(1.1); opacity: 0.45; }
-  50% { transform: scale(0.6); opacity: 0.15; }
-  85% { transform: scale(1.1); opacity: 0.45; }
-}
-
-.state-charging .arm-raised-l {
-  transform-origin: 1px 7px;
-  animation: charge-pump-l 0.6s ease-in-out 4;
-}
-.state-charging .arm-raised-r {
-  transform-origin: 14px 7px;
-  animation: charge-pump-r 0.6s ease-in-out 4;
-}
-
-@keyframes charge-pump-l {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  35%, 65% { transform: rotate(25deg) translateY(-3px); }
-}
-@keyframes charge-pump-r {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  35%, 65% { transform: rotate(-25deg) translateY(-3px); }
-}
-
-.state-charging #charge-effects { opacity: 1; }
-
-.state-charging .charge-bolt {
-  animation: bolt-flash 0.4s ease-in-out 6;
-  transform-origin: 7.5px 3px;
-}
-
-@keyframes bolt-flash {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(1.15); }
-}
-
-.state-charging .charge-spark {
-  opacity: 0;
-  animation: spark-pop 0.5s ease-out 5;
-  animation-delay: var(--d, 0s);
-}
-
-@keyframes spark-pop {
-  0% { opacity: 0; transform: scale(0); }
-  30% { opacity: 1; transform: scale(1.3); }
-  70% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0); }
 }
 
 /* ---------- EDGE PEEK ---------- */
@@ -860,7 +517,7 @@ html, body {
 }
 
 /* Headphones on while typing + Spotify */
-.state-action.vibing #typing-headphones { opacity: 1; transition: opacity 0.4s ease; }
+.state-action.music #typing-headphones { opacity: 1; transition: opacity 0.4s ease; }
 
 /* --- Coffee grab: body flips 180 to face coffee machine --- */
 

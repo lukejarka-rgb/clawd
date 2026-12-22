@@ -2,6 +2,10 @@
 
 #[cfg(any(target_os = "macos", test))]
 mod perch;
+#[cfg(any(target_os = "macos", test))]
+mod senses;
+#[cfg(any(target_os = "macos", test))]
+mod updater;
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -211,8 +215,75 @@ fn walk_to(window: WebviewWindow, x: f64, y: f64) {
 
 #[tauri::command]
 fn show_menu(window: WebviewWindow) -> tauri::Result<()> {
-    let menu = MenuBuilder::new(&window).text("quit", "Quit Clawd").build()?;
+    let menu = MenuBuilder::new(&window);
+    #[cfg(target_os = "macos")]
+    let menu = menu.text("update", concat!("Check for Updates (", env!("CARGO_PKG_VERSION"), ")"));
+    let menu = menu.text("quit", "Quit Clawd").build()?;
     window.popup_menu(&menu)
+}
+
+/// Runs `f` on the main thread, where AppKit has to be used, and waits for it.
+#[cfg(target_os = "macos")]
+fn on_main<T: Send + 'static>(
+    app: &tauri::AppHandle,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(f());
+    })
+    .ok()?;
+    rx.recv().ok()
+}
+
+/// Emits "copy" and "paste" as they happen.
+#[cfg(target_os = "macos")]
+fn watch_clipboard(handle: tauri::AppHandle) {
+    let mut changes = on_main(&handle, senses::clipboard_changes);
+    let mut pasting = false;
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let now = on_main(&handle, senses::clipboard_changes);
+        if now != changes {
+            changes = now;
+            let _ = handle.emit("copy", ());
+        }
+        let down = senses::paste_keys_down();
+        if down && !pasting {
+            let _ = handle.emit("paste", ());
+        }
+        pasting = down;
+    }
+}
+
+/// Emits "mood" (battery and music) on every change, and now and then anyway
+/// in case the page was not listening yet.
+#[cfg(target_os = "macos")]
+fn watch_mood(handle: tauri::AppHandle) {
+    use std::time::{Duration, Instant};
+
+    senses::check_music_at_launch();
+    let mut power = senses::on_wall_power();
+    let mut battery = senses::battery();
+    let mut battery_at = Instant::now();
+    let mut sent = None;
+    let mut sent_at = Instant::now();
+    loop {
+        let power_now = senses::on_wall_power();
+        if power_now != power || battery_at.elapsed() > Duration::from_secs(30) {
+            power = power_now;
+            battery = senses::battery();
+            battery_at = Instant::now();
+        }
+        let (playing, track) = on_main(&handle, senses::music).unwrap_or_default();
+        let mood = serde_json::json!({ "battery": battery, "playing": playing, "track": track });
+        if sent.as_ref() != Some(&mood) || sent_at.elapsed() > Duration::from_secs(5) {
+            let _ = handle.emit("mood", &mood);
+            sent = Some(mood);
+            sent_at = Instant::now();
+        }
+        std::thread::sleep(Duration::from_millis(400));
+    }
 }
 
 /// Emits "perch" whenever the ledge Clawd should be on appears, moves or goes.
@@ -271,6 +342,11 @@ fn follow_front_window(handle: tauri::AppHandle, window: WebviewWindow, clawd_he
 // --- Main ---
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if updater::hand_over() {
+        return;
+    }
+
     let config = load_config();
 
     let poll_cursor = config["poll"]["cursor"].as_u64().unwrap_or(33);
@@ -291,6 +367,10 @@ fn main() {
             show_menu,
         ])
         .on_menu_event(|app, event| {
+            #[cfg(target_os = "macos")]
+            if event.id() == "update" {
+                updater::check_now();
+            }
             if event.id() == "quit" {
                 app.exit(0);
             }
@@ -303,6 +383,7 @@ fn main() {
                 // No Dock icon, and never take focus from the app in use
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 pin_to_desktop(&window);
+                senses::watch_music();
             }
 
             let (w, h) = ((220.0 * scale).round(), (260.0 * scale).round());
@@ -357,6 +438,14 @@ fn main() {
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || follow_front_window(handle, window, 72.0 * scale));
+                let handle = app.handle().clone();
+                std::thread::spawn(move || watch_clipboard(handle));
+                let handle = app.handle().clone();
+                std::thread::spawn(move || watch_mood(handle));
+                if let Some(url) = config["update"]["url"].as_str().filter(|u| !u.is_empty()) {
+                    let (handle, url) = (app.handle().clone(), url.to_string());
+                    std::thread::spawn(move || updater::run(handle, url));
+                }
             }
 
             Ok(())

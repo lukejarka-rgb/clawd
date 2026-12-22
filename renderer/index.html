@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <title>Clawd</title>
 <link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="reactions.css" />
 </head>
 <body>
   <div id="stage">
@@ -39,7 +40,7 @@
               <rect x="9" y="9" width="2" height="0.5"/>
             </g>
 
-            <!-- Headphones (hidden, shown when vibing) -->
+            <!-- Headphones (hidden, shown with music) -->
             <g id="headphones" opacity="0">
               <!-- Headband -->
               <rect x="1" y="5" width="13" height="1" fill="#333" rx="0.3"/>
@@ -47,33 +48,30 @@
               <rect x="13" y="4" width="1" height="2" fill="#333"/>
               <!-- Left ear cup -->
               <rect x="0" y="6" width="2" height="3" fill="#444" rx="0.3"/>
-              <rect x="0.3" y="6.5" width="1.4" height="2" fill="#555"/>
+              <rect x="0.3" y="6.5" width="1.4" height="2" fill="#FF5C8A"/>
               <!-- Right ear cup -->
               <rect x="13" y="6" width="2" height="3" fill="#444" rx="0.3"/>
-              <rect x="13.3" y="6.5" width="1.4" height="2" fill="#555"/>
+              <rect x="13.3" y="6.5" width="1.4" height="2" fill="#FF5C8A"/>
             </g>
 
             <!-- Music notes (float up from headphones) -->
             <g id="music-notes" opacity="0">
-              <!-- Left side notes -->
-              <g class="note note-l1" fill="#90A4AE">
-                <rect x="-1" y="5" width="1" height="2"/>
-                <rect x="-1" y="5" width="2" height="0.8" rx="0.3"/>
-              </g>
-              <g class="note note-l2" fill="#B0BEC5">
-                <rect x="-2" y="6" width="1" height="1.5"/>
-                <rect x="-2" y="6" width="1.5" height="0.6" rx="0.2"/>
-              </g>
-              <!-- Right side notes -->
-              <g class="note note-r1" fill="#90A4AE">
-                <rect x="15" y="5" width="1" height="2"/>
-                <rect x="15" y="5" width="2" height="0.8" rx="0.3"/>
-              </g>
-              <g class="note note-r2" fill="#B0BEC5">
-                <rect x="16" y="6" width="1" height="1.5"/>
-                <rect x="16" y="6" width="1.5" height="0.6" rx="0.2"/>
-              </g>
+              <g class="note note-l1" fill="#FF5C8A"><rect x="-1" y="3.4" width="0.8" height="3"/><rect x="-1" y="3.4" width="2.2" height="0.9"/><rect x="-2" y="5.6" width="1.8" height="1.3"/></g>
+              <g class="note note-l2" fill="#6C8CFF"><rect x="-2" y="4.6" width="0.7" height="2.2"/><rect x="-2.9" y="6" width="1.6" height="1.1"/></g>
+              <g class="note note-r1" fill="#FFC23D"><rect x="16" y="3.4" width="0.8" height="3"/><rect x="16" y="3.4" width="2.2" height="0.9"/><rect x="15" y="5.6" width="1.8" height="1.3"/></g>
+              <g class="note note-r2" fill="#3ED6A0"><rect x="16.8" y="4.6" width="0.7" height="2.2"/><rect x="15.9" y="6" width="1.6" height="1.1"/></g>
             </g>
+
+            <!-- Copied pages, carried flat on the head -->
+            <g class="papers">
+              <g class="sheet s1"><rect x="4.3" y="5.2" width="6.4" height="0.8" fill="#FAFAFA"/><rect x="4.3" y="5.8" width="6.4" height="0.2" fill="#B0BEC5"/></g>
+              <g class="sheet s2"><rect x="4.9" y="4.4" width="6.4" height="0.8" fill="#FFF6D6"/><rect x="4.9" y="5" width="6.4" height="0.2" fill="#D6C48A"/></g>
+              <g class="sheet s3"><rect x="4" y="3.6" width="6.4" height="0.8" fill="#E3F2FD"/><rect x="4" y="4.2" width="6.4" height="0.2" fill="#90B4CF"/></g>
+            </g>
+
+            <!-- Low battery: heavy eyelids and a drop of sweat -->
+            <g id="lids" fill="#C9775D"><rect x="3" y="7.6" width="3" height="1.3"/><rect x="9" y="7.6" width="3" height="1.3"/></g>
+            <g id="sweat" fill="#7FD0FF"><rect x="12.2" y="6" width="0.8" height="0.6"/><rect x="12" y="6.6" width="1.2" height="1"/></g>
 
             <!-- Late-night tired eyes (half-closed, hidden by default) -->
             <g id="tired-eyes" fill="#000000" opacity="0">
@@ -105,42 +103,6 @@
               <rect x="9.5" y="8.2" width="0.5" height="0.5" fill="#333"/>
             </g>
 
-            <!-- Remote control (hidden, shown when ignored) -->
-            <g id="remote-prop" opacity="0">
-              <rect x="14" y="7" width="1.5" height="3" fill="#444" rx="0.3"/>
-              <rect x="14.3" y="7.5" width="0.9" height="0.5" fill="#F44336" rx="0.2"/>
-              <rect x="14.3" y="8.3" width="0.9" height="0.3" fill="#666"/>
-              <rect x="14.3" y="8.8" width="0.9" height="0.3" fill="#666"/>
-            </g>
-
-            <!-- Copy: paper prop (right arm, hidden by default) -->
-            <g id="copy-prop" opacity="0">
-              <rect x="13.5" y="6" width="3" height="4" fill="#F5F5F5" rx="0.2"/>
-              <rect x="15.5" y="6" width="1" height="1" fill="#E0E0E0"/>
-              <rect x="14" y="7.2" width="2" height="0.3" fill="#BDBDBD"/>
-              <rect x="14" y="7.8" width="1.5" height="0.3" fill="#BDBDBD"/>
-              <rect x="14" y="8.4" width="1.8" height="0.3" fill="#BDBDBD"/>
-            </g>
-
-            <!-- Paste: pencil prop (left arm, hidden by default) -->
-            <g id="paste-prop" opacity="0">
-              <rect x="-1.6" y="5.5" width="0.8" height="3.5" fill="#FDD835"/>
-              <rect x="-1.5" y="9" width="0.6" height="0.8" fill="#333"/>
-              <rect x="-1.7" y="5" width="1" height="0.7" fill="#E91E63" rx="0.2"/>
-              <rect x="-1.7" y="5.7" width="1" height="0.4" fill="#9E9E9E"/>
-            </g>
-
-            <!-- Low battery icon (floats above head, hidden by default) -->
-            <g id="low-battery" opacity="0">
-              <rect x="5" y="1" width="5" height="3" fill="none" stroke="#FF5252" stroke-width="0.5" rx="0.3"/>
-              <rect x="10" y="1.8" width="0.8" height="1.4" fill="#FF5252" rx="0.2"/>
-              <!-- Single bar (low) -->
-              <rect x="5.6" y="1.6" width="1.2" height="1.8" fill="#FF5252" rx="0.2"/>
-              <!-- Exclamation -->
-              <rect x="12" y="1" width="0.8" height="2" fill="#FF5252"/>
-              <rect x="12" y="3.3" width="0.8" height="0.8" fill="#FF5252"/>
-            </g>
-
             <!-- Happy eyes ^_^ (shown in happy/cheese/charging) -->
             <g id="happy-eyes" fill="#000000" opacity="0">
               <rect x="3" y="9" width="1" height="1"/>
@@ -153,8 +115,8 @@
 
             <!-- Blush marks (shown in cheese/charging) -->
             <g id="blush" opacity="0">
-              <rect x="2.5" y="9.5" width="1.5" height="0.8" fill="#E8907A" rx="0.3" opacity="0.6"/>
-              <rect x="11" y="9.5" width="1.5" height="0.8" fill="#E8907A" rx="0.3" opacity="0.6"/>
+              <rect x="2.3" y="10.3" width="1.6" height="0.8" fill="#F2796B" rx="0.3" opacity="0.6"/>
+              <rect x="11.1" y="10.3" width="1.6" height="0.8" fill="#F2796B" rx="0.3" opacity="0.6"/>
             </g>
 
             <!-- Raised arms at y=6 (for cheese/charging poses) -->
@@ -190,18 +152,45 @@
           <!-- Camera flash (cheese state) -->
           <rect id="camera-flash" x="-2" y="-2" width="19" height="20" fill="#FFF" opacity="0"/>
 
-          <!-- Charge effects (charging state) -->
-          <g id="charge-effects" opacity="0">
-            <g class="charge-bolt">
-              <polygon points="8,0 6,3 7.5,3 5.5,6 9,2.5 7.5,2.5 9.5,0" fill="#FFD600"/>
-              <polygon points="8,0 6,3 7.5,3 5.5,6 9,2.5 7.5,2.5 9.5,0" fill="#FFF176" opacity="0.5"/>
+
+          <!-- Copy and paste pages -->
+          <defs>
+            <g id="page">
+              <path d="M0,0 h3.6 l1.4,1.4 v4.6 h-5 z" fill="#FAFAFA" stroke="#90A4AE" stroke-width="0.25"/>
+              <path d="M3.6,0 v1.4 h1.4 z" fill="#CFD8DC"/>
+              <path d="M0.8,2.1 h3.2 M0.8,3.2 h3.4 M0.8,4.3 h2.2" stroke="#90A4AE" stroke-width="0.45"/>
             </g>
-            <rect class="charge-spark" x="1" y="4" width="1" height="1" fill="#FFD600" style="--d:0s"/>
-            <rect class="charge-spark" x="13" y="3" width="1" height="1" fill="#FFD600" style="--d:0.15s"/>
-            <rect class="charge-spark" x="0" y="8" width="1" height="1" fill="#FFF176" style="--d:0.3s"/>
-            <rect class="charge-spark" x="14" y="7" width="1" height="1" fill="#FFF176" style="--d:0.1s"/>
-            <rect class="charge-spark" x="3" y="2" width="1" height="1" fill="#FFD600" style="--d:0.25s"/>
-            <rect class="charge-spark" x="11" y="1" width="1" height="1" fill="#FFD600" style="--d:0.4s"/>
+            <g id="puff" fill="#FFFFFF"><rect x="0" y="0" width="1.2" height="1.2"/><rect x="0.9" y="-0.7" width="0.8" height="0.8"/></g>
+          </defs>
+          <g id="copy-fx">
+            <g class="dup"><use href="#page"/></g>
+            <g class="orig"><use href="#page"/><rect class="scan" x="-0.4" y="0" width="5.8" height="0.6" fill="#4FC3F7"/></g>
+          </g>
+          <g id="paste-fx">
+            <g class="puff-l"><use href="#puff"/></g>
+            <g class="puff-r"><use href="#puff"/></g>
+            <g class="landing">
+              <use href="#page"/>
+              <g class="tick"><rect x="2.7" y="3.4" width="3.2" height="3.2" fill="#2EBD6B"/><path d="M3.4,5 l0.7,0.8 l1.2,-1.5" fill="none" stroke="#FFF" stroke-width="0.55"/></g>
+            </g>
+          </g>
+
+          <!-- Charger and battery bubble -->
+          <g id="plug">
+            <path d="M17.8,9.9 h3 q2,0 2,2 v8" fill="none" stroke="#37474F" stroke-width="0.8"/>
+            <rect x="15.8" y="8.5" width="2.2" height="2.8" fill="#607D8B"/><rect x="15.8" y="8.5" width="2.2" height="0.6" fill="#90A4AE"/>
+            <rect x="14.8" y="9" width="1" height="0.5" fill="#ECEFF1"/><rect x="14.8" y="10.3" width="1" height="0.5" fill="#ECEFF1"/>
+          </g>
+          <g id="bolts" fill="#FFD600">
+            <path class="bolt b1" d="M-0.5,2 h1.4 l-0.6,1.4 h1.2 l-2.2,2.8 l0.5,-1.9 h-1.1 z"/>
+            <path class="bolt b2" d="M15.5,1.5 h1.4 l-0.6,1.4 h1.2 l-2.2,2.8 l0.5,-1.9 h-1.1 z"/>
+            <path class="bolt b3" d="M-2.5,8 h1.4 l-0.6,1.4 h1.2 l-2.2,2.8 l0.5,-1.9 h-1.1 z"/>
+          </g>
+          <g id="battery">
+            <rect x="2" y="-3.6" width="10.4" height="5.2" fill="#263238"/>
+            <rect x="12.4" y="-2.2" width="0.9" height="2.4" fill="#263238"/>
+            <rect class="cell" x="2.6" y="-3" width="9.2" height="4"/>
+            <text id="battery-text" x="7.2" y="0.35" text-anchor="middle">100</text>
           </g>
         </svg>
 
@@ -290,7 +279,7 @@
                   <rect x="9" y="8" width="1" height="1"/>
                 </g>
 
-                <!-- Side-profile headphones (hidden, shown when vibing+action) -->
+                <!-- Side-profile headphones (hidden, shown with music at the desk) -->
                 <g id="typing-headphones" opacity="0">
                   <!-- Headband (across top of head) -->
                   <rect x="7" y="4" width="6" height="1" fill="#333" rx="0.2"/>
@@ -336,18 +325,21 @@
                 <rect x="10" y="8" width="1" height="2" fill="#C9775D"/>
               </g>
             </g>
+            <g class="papers" transform="translate(0.5,-1)">
+              <g class="sheet s1"><rect x="4.3" y="5.2" width="6.4" height="0.8" fill="#FAFAFA"/><rect x="4.3" y="5.8" width="6.4" height="0.2" fill="#B0BEC5"/></g>
+              <g class="sheet s2"><rect x="4.9" y="4.4" width="6.4" height="0.8" fill="#FFF6D6"/><rect x="4.9" y="5" width="6.4" height="0.2" fill="#D6C48A"/></g>
+              <g class="sheet s3"><rect x="4" y="3.6" width="6.4" height="0.8" fill="#E3F2FD"/><rect x="4" y="4.2" width="6.4" height="0.2" fill="#90B4CF"/></g>
+            </g>
+            <g class="side-headphones">
+              <rect x="4.7" y="4.2" width="6.6" height="0.9" fill="#333"/><rect x="7" y="4.6" width="0.9" height="1.4" fill="#333"/>
+              <rect x="6.2" y="5.8" width="2.4" height="3" fill="#444"/><rect x="6.7" y="6.3" width="1.4" height="2" fill="#FF5C8A"/>
+            </g>
             <!-- Single eye (side profile, facing right) -->
             <g fill="#000000">
               <rect x="9" y="7" width="1" height="2"/>
             </g>
           </g>
         </svg>
-
-        <!-- ===== IGNORED BANNER (parachute drop) ===== -->
-        <div id="ignored-banner">
-          <div id="parachute">🪂</div>
-          <div id="banner-sign">Claude Opus 4.6<br>is GOAT 🐐</div>
-        </div>
 
       </div>
 

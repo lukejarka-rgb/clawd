@@ -31,7 +31,7 @@ A small desktop pet that wanders around your desktop, and walks and sits on your
 
 ## What it does
 
-Clawd strolls around the desktop and, at random intervals, looks around, scratches, bounces, dances, naps, stretches, has a coffee, poses for a photo, does the thug life bit or catches a parachute banner.
+Clawd strolls around the desktop and, at random intervals, looks around, scratches, bounces, dances, naps, stretches, has a coffee, poses for a photo or does the thug life bit.
 
 On macOS, when an app window is open he hops onto its top edge, rides along when it moves and jumps across when you switch windows. If a window reaches the top of the screen he uses its bottom edge instead. With no windows open he roams the desktop.
 
@@ -39,7 +39,22 @@ On macOS, when an app window is open he hops onto its top edge, rides along when
 - Drag: pick it up and put it somewhere else
 - Right-click: quit
 
-It does not watch your apps, keys, clipboard or files; only the cursor position (for its eyes) and, on macOS, where windows are.
+On macOS he also reacts to:
+
+| What happens | What he does |
+|---|---|
+| Copy | Scans a page and catches the duplicate on his head; he carries up to three |
+| Paste (Cmd+V) | Slams the page down and ticks it off |
+| Charger in / out | Plugs in and fills up / stumbles as the cable is yanked, with the real battery level |
+| Battery at 20% or less | Droops, sweats, walks slowly and naps more |
+| Fully charged | Celebrates |
+| Apple Music playing | Puts headphones on and dances; twirls when the song changes |
+
+He never reads clipboard contents, window titles or what you type, and he keeps no record of songs.
+
+### Updates (macOS)
+
+If `update.url` is set in `clawd.config.json`, the app checks that manifest every minute and restarts into newer versions by itself. The manifest looks like `{"version": "3.4.0", "file": "Clawd-3.4.0.zip", "sha256": "..."}`, with the zip beside it.
 
 ## Install
 
