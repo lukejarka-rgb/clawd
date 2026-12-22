@@ -1,5 +1,7 @@
 # Clawd
 
+Based on [clawd-walks-on-your-desktop](https://github.com/devsw-prayas/clawd-walks-on-your-desktop) by devsw-prayas (MIT).
+
 A small desktop pet that wanders around your desktop, and walks and sits on your app windows, doing random things. Built with Tauri v2 + Rust.
 
 ![Clawd idle](media/idle.png)
@@ -54,12 +56,12 @@ He never reads clipboard contents, window titles or what you type, and he keeps 
 
 ### Updates (macOS)
 
-If `update.url` is set in `clawd.config.json`, the app checks that manifest every minute and restarts into newer versions by itself. The manifest looks like `{"version": "3.4.0", "file": "Clawd-3.4.0.zip", "sha256": "..."}`, with the zip beside it.
+If `update.url` is set in `clawd.config.json`, the app checks that manifest every minute and restarts into newer versions by itself. The manifest looks like `{"version": "3.4.0", "file": "Clawd-3.4.0.zip", "sha256": "..."}`, with the zip beside it. `scripts/release-mac.sh` builds both into `updates/`; pushing them to `main` publishes the version. The repository has to be public for the app to read them.
 
 ## Install
 
 ### Download
-Grab `Clawd_3.0.0_x64-setup.exe` from [Releases](../../releases) and run it. That's it.
+Unzip the newest `Clawd-*.zip` from [updates](updates) and drag Clawd into Applications.
 
 ### macOS
 

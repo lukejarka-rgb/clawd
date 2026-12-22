@@ -5,5 +5,8 @@
   },
   "poll": {
     "cursor": 33
+  },
+  "update": {
+    "url": "https://raw.githubusercontent.com/lukejarka-rgb/clawd/main/updates/latest.json"
   }
 }

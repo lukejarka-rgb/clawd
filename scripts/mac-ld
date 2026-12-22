@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Links macOS binaries on Linux with lld.
+
+Apple's SDK is not available here, so empty stand-ins are created for each
+system library; symbols are looked up when the app starts on the Mac.
+"""
+import os
+import subprocess
+import sys
+
+SDK = os.environ["SDKROOT"]
+FRAMEWORK_VERSION = {"AppKit": "C", "Foundation": "C"}
+LIBRARY = {"objc": "libobjc.A", "iconv": "libiconv.2"}
+
+
+def stub(path, install_name):
+    if os.path.exists(path):
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}"
+    with open(tmp, "w") as f:
+        f.write(
+            "--- !tapi-tbd\ntbd-version: 4\n"
+            "targets: [ x86_64-macos, arm64-macos ]\n"
+            f"install-name: '{install_name}'\n...\n"
+        )
+    os.replace(tmp, path)
+
+
+args = sys.argv[1:]
+for i, arg in enumerate(args):
+    if arg == "-framework":
+        name = args[i + 1]
+        folder = f"/System/Library/Frameworks/{name}.framework"
+        stub(f"{SDK}{folder}/{name}.tbd", f"{folder}/Versions/{FRAMEWORK_VERSION.get(name, 'A')}/{name}")
+    elif arg.startswith("-l"):
+        name = arg[2:]
+        if name in LIBRARY:
+            stub(f"{SDK}/usr/lib/lib{name}.tbd", f"/usr/lib/{LIBRARY[name]}.dylib")
+        elif name not in ("System", "c", "m"):
+            sys.exit(f"mac-ld: no stand-in for library {name}")
+
+args[args.index("-platform_version") + 3] = "14.0.0"
+sys.exit(subprocess.call(["ld64.lld-18", "-undefined", "dynamic_lookup", *args]))
