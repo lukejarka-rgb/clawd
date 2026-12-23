@@ -56,7 +56,7 @@ He never reads clipboard contents, window titles or what you type, and he keeps 
 
 ### Updates (macOS)
 
-If `update.url` is set in `clawd.config.json`, the app checks that manifest every minute and restarts into newer versions by itself. The manifest looks like `{"version": "3.4.0", "file": "Clawd-3.4.0.zip", "sha256": "..."}`, with the zip beside it. `scripts/release-mac.sh` builds both into `updates/`; pushing them to `main` publishes the version. The repository has to be public for the app to read them.
+If `update.url` is set in `clawd.config.json`, the app checks that manifest every two minutes, or when you choose Check for Updates, and restarts into newer versions by itself. The manifest looks like `{"version": "3.4.0", "file": "Clawd-3.4.0.zip", "sha256": "..."}`, with the zip beside it. `scripts/release-mac.sh` builds both into `updates/`; pushing them to `main` publishes the version. The repository has to be public for the app to read them.
 
 ## Install
 

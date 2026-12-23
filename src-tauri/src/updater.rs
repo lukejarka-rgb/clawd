@@ -33,6 +33,14 @@ pub fn download_url(manifest_url: &str, file: &str) -> Option<String> {
     (safe && manifest_url.starts_with("https://")).then(|| format!("{folder}/{file}"))
 }
 
+/// The same file through GitHub's API, which unlike raw.githubusercontent.com
+/// does not serve copies that are minutes old.
+pub fn github_api_url(raw_url: &str) -> Option<String> {
+    let mut parts = raw_url.strip_prefix("https://raw.githubusercontent.com/")?.splitn(4, '/');
+    let (owner, repo, branch, path) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    Some(format!("https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={branch}"))
+}
+
 #[cfg(target_os = "macos")]
 pub use mac::*;
 
@@ -47,6 +55,7 @@ mod mac {
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::thread::sleep;
     use std::time::Duration;
+    use tauri::Emitter;
 
     const CURRENT: &str = env!("CARGO_PKG_VERSION");
     const BUNDLE_ID: &str = "com.clawd.pet";
@@ -143,27 +152,46 @@ mod mac {
 
     fn fetch(url: &str, to: &Path) -> bool {
         Command::new("/usr/bin/curl")
-            .args(["-fsSL", "--proto", "=https", "--max-time", "120", "-o"])
+            .args(["-fsSL", "--proto", "=https", "--max-time", "120"])
+            .args(["-H", "Accept: application/vnd.github.raw", "-o"])
             .arg(to)
             .arg(url)
             .status()
             .is_ok_and(|s| s.success())
     }
 
-    /// Downloads and checks a newer version, if there is one.
-    fn download(manifest_url: &str) -> Option<PathBuf> {
+    fn read_manifest(manifest_url: &str, to: &Path) -> Option<Manifest> {
+        let parse = || serde_json::from_slice(&fs::read(to).ok()?).ok();
+        // The API allows 60 requests an hour; past that, use the plain file.
+        if let Some(manifest) = github_api_url(manifest_url)
+            .filter(|url| fetch(url, to))
+            .and_then(|_| parse())
+        {
+            return Some(manifest);
+        }
+        fetch(manifest_url, to).then(parse)?
+    }
+
+    enum Check {
+        UpToDate,
+        Newer(Manifest, Version),
+    }
+
+    fn check(manifest_url: &str) -> Option<Check> {
         let versions = versions_dir()?;
         fs::create_dir_all(&versions).ok()?;
-
-        let manifest_file = versions.join("latest.json");
-        if !fetch(manifest_url, &manifest_file) {
-            return None;
-        }
-        let manifest: Manifest = serde_json::from_slice(&fs::read(&manifest_file).ok()?).ok()?;
+        let manifest = read_manifest(manifest_url, &versions.join("latest.json"))?;
         let version = parse_version(&manifest.version)?;
-        if version <= parse_version(CURRENT)? {
-            return None;
-        }
+        Some(if version > parse_version(CURRENT)? {
+            Check::Newer(manifest, version)
+        } else {
+            Check::UpToDate
+        })
+    }
+
+    /// Downloads and verifies a version, and returns its folder.
+    fn download(manifest_url: &str, manifest: Manifest, version: Version) -> Option<PathBuf> {
+        let versions = versions_dir()?;
         let dir = versions.join(format!("{}.{}.{}", version.0, version.1, version.2));
         if dir.exists() {
             // Already here: start it, unless it crashed last time
@@ -204,16 +232,34 @@ mod mac {
     /// Runs for as long as Clawd does.
     pub fn run(app: tauri::AppHandle, manifest_url: String) {
         settle_in();
+        let say = |status: &str| {
+            let _ = app.emit("update", status);
+        };
+        let mut asked = false;
         loop {
-            if let Some(dir) = download(&manifest_url) {
-                if launch(&dir) {
-                    app.exit(0);
-                    return;
-                }
+            // Speak up when asked, or when he is about to restart
+            if asked {
+                say("checking");
             }
-            for _ in 0..60 {
+            match check(&manifest_url) {
+                Some(Check::Newer(manifest, version)) => {
+                    say("updating");
+                    let dir = download(&manifest_url, manifest, version);
+                    if dir.is_some_and(|dir| launch(&dir)) {
+                        app.exit(0);
+                        return;
+                    }
+                    say(if asked { "failed" } else { "" });
+                }
+                Some(Check::UpToDate) if asked => say("latest"),
+                None if asked => say("failed"),
+                _ => {}
+            }
+            asked = false;
+            for _ in 0..120 {
                 sleep(Duration::from_secs(1));
                 if CHECK_NOW.swap(false, Relaxed) {
+                    asked = true;
                     break;
                 }
             }
@@ -231,6 +277,15 @@ mod tests {
         assert_eq!(parse_version("3.1"), None);
         assert_eq!(parse_version("3.1.0.1"), None);
         assert_eq!(parse_version("../3"), None);
+    }
+
+    #[test]
+    fn api_url() {
+        assert_eq!(
+            github_api_url("https://raw.githubusercontent.com/me/clawd/main/updates/latest.json").as_deref(),
+            Some("https://api.github.com/repos/me/clawd/contents/updates/latest.json?ref=main")
+        );
+        assert_eq!(github_api_url("https://example.com/latest.json"), None);
     }
 
     #[test]

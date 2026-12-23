@@ -331,6 +331,28 @@
     }
   });
 
+  // ---------------- updates ----------------
+
+  const bubble = document.getElementById('bubble');
+  const UPDATE_TEXT = {
+    checking: 'Checking…',
+    updating: 'Updating…',
+    latest: 'Up to date!',
+    failed: 'Couldn’t update',
+  };
+  let bubbleTimer = null;
+
+  listen('update', ({ payload }) => {
+    const text = UPDATE_TEXT[payload];
+    clearTimeout(bubbleTimer);
+    bubble.classList.toggle('show', !!text);
+    if (!text) return;
+    bubble.textContent = text;
+    // The first two are followed by another message; do not wait forever for it
+    const last = payload === 'latest' || payload === 'failed';
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), last ? 3500 : 130000);
+  });
+
   // What he might do next, depending on how he feels
   function options() {
     if (isLow()) return ['nap', 'nap', 'lookAround', 'low', 'low', 'scratch'];
