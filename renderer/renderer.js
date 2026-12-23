@@ -431,5 +431,5 @@
     invoke('show_menu');
   });
 
-  live();
+  live(ACTIVITIES.bounce); // says hello, also after an update
 })();

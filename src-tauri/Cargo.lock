@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "clawd"
-version = "3.3.0"
+version = "3.3.1"
 dependencies = [
  "objc2",
  "objc2-app-kit",
